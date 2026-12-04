@@ -37,6 +37,17 @@ const int ERR_BUF_SIZE = 1024;
 
 const int REBOOT_AFTER_INSTALL = 1;
 const int REBOOT_AFTER_UNINSTALL = 2;
+// ProcessPackages ORs this bit into the *uninstall* CustomActionData flags
+// when Windows Installer removes this product on behalf of a major upgrade:
+// during RemoveExistingProducts the old product's uninstall session carries
+// UPGRADINGPRODUCTCODE, and only the immediate CA that builds the CA data
+// can read it (a deferred CA sees nothing but CustomActionData). The bit is
+// never authored in the DriverInstallTable Flags column - the table carries
+// only the reboot bits above - and the deferred UninstallPackages honors it
+// by keeping the devices and the driver store package instead of removing
+// them. The install CustomActionData never carries the bit: the install
+// path re-binds present devices in place and has nothing to keep.
+const int KEEP_DEVICES_ON_UPGRADE = 4;
 
 void LogReport(
     __in HRESULT hr,

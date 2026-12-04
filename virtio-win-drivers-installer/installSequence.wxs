@@ -9,11 +9,49 @@
         </InstallUISequence>
         <InstallExecuteSequence>
             <AllocateRegistrySpace Condition="NOT Installed" />
-            <Custom Action='CA_RestoreVIOConfig' Before='InstallFinalize' Condition="NOT Installed" />
+            <!-- The restore is the symmetric half of the upgrade gating
+                 (see the CA_SaveVIOConfig comment below): an upgrade
+                 driven by this tree's products loses nothing - the devices
+                 keep their connections - so there is nothing to restore,
+                 and applying a viocfg.cfg during an upgrade would
+                 re-create routes that were never lost or, worse, apply a
+                 leftover file from an earlier uninstall/reinstall cycle
+                 that predates the live configuration (the restore leaves
+                 the file on disk after consuming it). WIX_UPGRADE_DETECTED
+                 is set by FindRelatedProducts in this (new) session well
+                 before this condition is evaluated; fresh installs -
+                 including a reinstall after a true uninstall, where the
+                 save did run - keep the restore. Simplification for now:
+                 this gate treats every upgrade alike, which is right only
+                 as long as the removed product also keeps the devices; a
+                 follow-up change replaces it with version-ranged
+                 Upgrade-table gating so upgrades from old, device-churning
+                 versions still restore their saved configuration. -->
+            <Custom Action='CA_RestoreVIOConfig' Before='InstallFinalize' Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
             <Custom Action='CA_RestoreVIOConfigProperty' Before='CA_RestoreVIOConfig' />
-            <Custom Action='CA_SaveVIOConfig' After='InstallInitialize' Condition='Installed AND REMOVE="ALL"' />
+            <!-- Skip the uninstall-time configuration save when the removal
+                 is upgrade-driven: Windows Installer sets
+                 UPGRADINGPRODUCTCODE in the old product's uninstall session
+                 during RemoveExistingProducts, and the devices (with every
+                 per-connection setting attached to them) survive the
+                 upgrade in place - nothing is lost, so nothing needs
+                 saving, and a written file would only hand the new
+                 product's (equally gated) restore a snapshot to mis-apply.
+                 Simplification for now: this build is the first with the
+                 in-place upgrade path, so every upgrade that can reach
+                 this condition keeps the devices; a follow-up change
+                 pairs this gate with version-ranged restore gating so
+                 old, device-churning versions still save their
+                 configuration on their way out. -->
+            <Custom Action='CA_SaveVIOConfig' After='InstallInitialize' Condition='Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
             <Custom Action='CA_SaveVIOConfigProperty' Before='CA_SaveVIOConfig' />
-            <Custom Action='CA_RollbackRestoreVIOConfig' After="RemoveFiles" Condition="NOT Installed" />
+            <!-- Same gate for the rollback twin: on a failed upgrade in
+                 this tree the devices were never removed, so there is
+                 nothing to restore mid-rollback either. Full failed-upgrade
+                 recovery for upgrades from old, churning versions belongs
+                 to a follow-up change threading the keep-devices flag into
+                 the rollback path. -->
+            <Custom Action='CA_RollbackRestoreVIOConfig' After="RemoveFiles" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
             <Custom Action='CA_RollbackRestoreVIOConfigProperty' Before='CA_RollbackRestoreVIOConfig' />
             <Custom Action='CA_ScheduleReboot' After='InstallFinalize' Condition='REMOVE&lt;&gt;"ALL" AND REINSTALL&lt;&gt;"" AND REINSTALLMODE&lt;&gt;""' />
         </InstallExecuteSequence>
