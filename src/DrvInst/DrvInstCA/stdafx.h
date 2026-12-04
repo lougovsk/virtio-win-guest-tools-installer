@@ -41,12 +41,18 @@ const int REBOOT_AFTER_UNINSTALL = 2;
 // when Windows Installer removes this product on behalf of a major upgrade:
 // during RemoveExistingProducts the old product's uninstall session carries
 // UPGRADINGPRODUCTCODE, and only the immediate CA that builds the CA data
-// can read it (a deferred CA sees nothing but CustomActionData). The bit is
-// never authored in the DriverInstallTable Flags column - the table carries
-// only the reboot bits above - and the deferred UninstallPackages honors it
-// by keeping the devices and the driver store package instead of removing
-// them. The install CustomActionData never carries the bit: the install
-// path re-binds present devices in place and has nothing to keep.
+// can read it (a deferred CA sees nothing but CustomActionData). It is also
+// OR'd into the *install* CustomActionData flags when the related product
+// being removed is itself in-place-capable (VIO_INPLACE_HOP, set by
+// FindRelatedProducts from a version-ranged Upgrade-table row): that data
+// is shared by InstallDriverPackages and its rollback twin RollbackInstall,
+// and the latter must keep the devices when a rolled-back upgrade would
+// otherwise delete them mid-failure. The bit is never authored in the
+// DriverInstallTable Flags column - the table carries only the reboot bits
+// above. The deferred UninstallPackages honors it by keeping the devices
+// and the driver store package instead of removing them; the deferred
+// InstallPackages ignores it (the install path re-binds present devices
+// in place and has nothing to keep).
 const int KEEP_DEVICES_ON_UPGRADE = 4;
 
 void LogReport(

@@ -780,10 +780,17 @@ bool DevDriver::UnInstall(bool bKeepDevices)
         // (the new install stages its own copy) and at worst a delayed
         // delete that asks for a reboot mid-upgrade.
         //
-        // Follow-up change: the rollback twins (RollbackInstall/
-        // RollbackUninstall) must thread the same decision, so a failed
-        // upgrade flips the driver back instead of removing the devices
-        // mid-failure.
+        // The rollback twins thread the same decision: when the related
+        // product being removed is itself in-place-capable
+        // (VIO_INPLACE_HOP), ProcessPackages also ORs this bit into the
+        // install CustomActionData, so RollbackInstall - which runs
+        // UninstallPackages on a rolled-back install - keeps the devices
+        // here as well, and the old product's RollbackUninstall re-binds
+        // the old driver over the still-present devnodes (its
+        // InstallPackages entry ignores the bit and always re-installs,
+        // which is the correct rollback of an uninstall). A failed
+        // upgrade therefore flips the driver back instead of removing
+        // the devices mid-failure.
         LogReport(S_OK, L"%ws upgrade-driven removal: keeping the devices "
                  L"and the driver store package for %ws",
                  WFUNCTION, GetFullPath());
